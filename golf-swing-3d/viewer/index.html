@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>골프 스윙 3D</title>
+<meta name="claude:search" content="Interactive 3D golf swing viewer. One swing is shown at the same moment from the front, the side and overhead on a plain beige ground. Drag the bar at the bottom to move the swing back and forth, choose a speed from 1x to 1/16x, or play all five speeds in a row. Also: swing analyser, slow motion golf swing.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;600&display=swap">
+<style>
+:root{color-scheme:light;--bg:#d9cbb6;--ink:#2b231b;--soft:#6b5d4d;--line:#bcab93;--hot:#b8371f;--key:#cbbba3}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body.film #dock{display:none}
+body.film #rate{top:26px;right:32px;font-size:34px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 "IBM Plex Sans KR","Apple SD Gothic Neo","Noto Sans KR",sans-serif;overflow:hidden;display:grid;grid-template-rows:minmax(0,1fr) auto;-webkit-user-select:none;user-select:none}
+#stage{cursor:pointer;position:relative;justify-self:center;align-self:center;width:100%;height:100%}
+#stage.close{touch-action:none;cursor:grab}
+#stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#rate{position:absolute;top:12px;right:14px;font-weight:600;font-size:15px;font-variant-numeric:tabular-nums}
+#wait{position:absolute;inset:0;display:grid;place-items:center;color:var(--soft)}
+#dock{width:min(100%,680px);justify-self:center;padding:4px 16px 12px}
+#bar{position:relative;height:44px;cursor:grab;touch-action:none;outline:0}
+#bar:active{cursor:grabbing}
+#bar i{position:absolute;left:0;top:19px;height:6px;border-radius:3px;background:var(--line);width:100%}
+#bar #fill{background:var(--ink);width:0}
+#bar b{position:absolute;top:15px;width:2px;height:14px;margin-left:-1px;background:var(--soft)}
+#knob{position:absolute;top:8px;width:28px;height:28px;margin-left:-14px;border-radius:50%;background:var(--hot);box-shadow:0 1px 4px #0005}
+#bar:focus-visible #knob{outline:3px solid var(--ink);outline-offset:2px}
+#marks{position:relative;height:36px;margin-top:-6px}
+button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer}
+#marks button{position:absolute;top:0;height:36px;padding:0 2px;font-size:14px;color:var(--soft);transform:translateX(-50%);white-space:nowrap}
+#marks button:first-child{transform:none;padding-left:0}
+.row{display:flex;gap:6px;margin-top:6px}
+.row button{flex:1 1 0;height:44px;border-radius:8px;background:var(--key);font-size:15px;white-space:nowrap}
+.row button[aria-pressed=true]{background:var(--ink);color:#f6eddf;font-weight:600}
+#speeds button:last-child{flex-grow:1.8}
+#play{flex-grow:1.6;background:var(--hot)!important;color:#fff;font-weight:600}
+button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+@media(min-width:760px) and (min-aspect-ratio:1/1){
+body{grid-template:minmax(0,1fr) auto/minmax(0,1fr) 300px}
+#dock{display:contents}
+#scrub{grid-area:2/1/3/3;padding:4px 32px 10px}
+#keys{align-self:center;padding:16px 32px 16px 0}
+.row{flex-wrap:wrap}
+#speeds button{flex-basis:28%}#speeds button:last-child{flex-basis:100%}#views button{flex-basis:40%}#views button:last-child{flex-basis:100%}
+}
+@media(hover:hover){.row button:not([aria-pressed=true]):not(#play):hover{background:#c0ae94}}
+</style>
+</head>
+<body>
+<div id="stage"><span id="rate">1x</span><div id="wait" role="status">스윙을 불러오는 중입니다 0%</div></div>
+<div id="dock">
+  <div id="scrub"><div id="bar" role="slider" tabindex="0" aria-label="스윙 위치" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i><i id="fill"></i><span id="knob"></span></div>
+  <div id="marks"></div></div>
+  <div id="keys">
+  <div class="row"><button id="back" aria-label="한 컷 뒤로">◀ 한 컷</button><button id="play">정지</button><button id="next" aria-label="한 컷 앞으로">한 컷 ▶</button></div>
+  <div class="row" id="speeds"></div>
+  <div class="row" id="views"></div>
+  </div>
+</div>
+<script type="importmap">{"imports":{"three":"./three.module.min.js"}}</script>
+<script type="module" src="./viewer.js"></script>
+</body>
+</html>
