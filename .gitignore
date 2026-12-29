@@ -1,2 +1,8 @@
 # Motion data taken from a private video. Kept out while this repository is public.
 golf-swing-3d/viewer/swing.bin
+golf-swing-3d/viewer/swing.txt
+golf-swing-3d/app/swing_*.json
+golf-swing-3d/app/grips.json
+golf-swing-3d/app/*.txt
+!golf-swing-3d/app/mediapipe.LICENSE.txt
+golf-swing-3d/app/*.wasm

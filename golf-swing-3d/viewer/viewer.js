@@ -5,23 +5,29 @@ const stage = $('stage'), wait = $('wait');
 const BG = 0xd9cbb6;
 
 // ---------- data ----------
-async function load(url) {
+// swing.txt holds the binary swing data as base64 text, because the page's host serves text but no .bin files
+async function load(url, size) {
   const r = await fetch(url);
   if (!r.ok) throw new Error('HTTP ' + r.status);
-  const total = +r.headers.get('content-length') || 3990000, parts = [], rd = r.body.getReader();
-  let n = 0;
+  const T64 = new Uint8Array(256).fill(255), out = new Uint8Array(size), rd = r.body.getReader();
+  [...'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'].forEach((c, k) => { T64[c.charCodeAt(0)] = k; });
+  let n = 0, acc = 0, bits = 0;
   for (;;) {
     const { done, value } = await rd.read();
     if (done) break;
-    parts.push(value); n += value.length;
-    wait.textContent = `스윙을 불러오는 중입니다 ${Math.min(99, Math.round(n / total * 100))}%`;
+    for (const c of value) {
+      const v = T64[c];
+      if (v === 255) continue;
+      acc = (acc << 6 | v) & 0xffff; bits += 6;
+      if (bits >= 8) { bits -= 8; out[n++] = acc >> bits & 255; }
+    }
+    wait.textContent = `스윙을 불러오는 중입니다 ${Math.min(99, Math.round(n / size * 100))}%`;
   }
-  const out = new Uint8Array(n); let o = 0;
-  for (const p of parts) { out.set(p, o); o += p.length; }
+  if (n !== size) throw new Error('incomplete');
   return out.buffer;
 }
 
-const buf = await load('./swing.bin').catch(e => { wait.textContent = '스윙 데이터를 불러오지 못했습니다. 새로고침해 주세요.'; throw e; });
+const buf = await load('./swing.txt', 5891852).catch(e => { wait.textContent = '스윙 데이터를 불러오지 못했습니다. 새로고침해 주세요.'; throw e; });
 const hl = new DataView(buf).getUint32(0, true);
 const H = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, hl)));
 const at = (Type, off, n) => new Type(buf, 4 + hl + off, n);
