@@ -11,7 +11,7 @@ const KEYS = ['start', 'top', 'impact', 'finish'];
 export class Solver {
   constructor(meta, tpl, ob) {        // ob: see track.js; pixel values already in the FX = 1480, centre (540, 960) camera
     const rig = this.rig = new Rig(meta); this.tpl = tpl; this.ob = ob; this.n = ob.n; this.face = ob.view === 'face';
-    this.key = e => [0, ...KEYS.map(k => e.ev[k]), e.n - 1]; const kt = this.key(tpl), ko = this.key(ob); this.warp = t => lin(t, ko, kt);
+    this.key = e => [0, ...KEYS.map(k => e.ev[k]), e.n - 1]; const kt = this.key(tpl), ko = this.key(ob); this.warp = ob.when ? t => { const i = min(max(floor(t), 0), ob.n - 2), f = t - i; return ob.when[i] * (1 - f) + ob.when[i + 1] * f; } : t => lin(t, ko, kt);
     this.tc = Float64Array.from(tpl.c.flat()); const g0 = this.g0 = new Float64Array(NG); this.gs = new Float64Array(NG);
     const set = (k, v, s) => { const i = GL.indexOf(k); g0[i] = v; this.gs[i] = s; };
     set('S', ob.S, ob.S * (ob.Ss ?? .02)); for (const k of GL.slice(1, 10)) set(k, 1, .05); set('h', ob.h ?? 1.3, .25); set('th', ob.th ?? .12, .15); set('psi', this.face ? Math.PI / 2 : 0, .10); set('roll', 0, .02); set('Lh', ob.Lh, ob.Lh * .03); set('sR', .1125, .002); set('phR', tpl.phR, .04); set('f', 0, ob.fs ?? .10); set('dt', 0, .3); set('cx', 0, ob.cs ?? 12); set('cy', 0, ob.cs > 50 ? 2.5 * ob.cs : 12);
@@ -42,7 +42,7 @@ export class Solver {
     put(ps, 'pel', [.35, .3, .2]); put(ps, 'sp1', [.25, .22, .16]); put(ps, 'sp2', [.25, .25, .18]); put(ps, 'nk', [.3, .35, .25]); put(ps, 'hd', [.3, .4, .25]);
     for (const s of 'lr') { put(sg, 'cl' + s, [.4, .4]); put(sg, 'ua' + s, [1.4, 1.4, 1.4]); put(sg, 'el' + s, [1.4, 1.4]); put(sg, 'wr' + s, [1.1, 1.1]); put(sg, 'th' + s, [.6, .6, .6]); put(sg, 'kn' + s, [.8]); put(sg, 'ft' + s, [.7, .7, .7]); put(sg, 'bl' + s, [.7]);
       put(ps, 'cl' + s, [.25, .22]); put(ps, 'ua' + s, [.8, .8, .8]); put(ps, 'el' + s, [.5, .7]); put(ps, 'wr' + s, [.45, .45]); put(ps, 'th' + s, [.35, .3, .25]); put(ps, 'kn' + s, [.45]); put(ps, 'ft' + s, [.35, .3, .3]); put(ps, 'bl' + s, [.5]); }
-    const X = [186, 197, 204, 220, 225, 229, 232, 236, 242, 250, 283].map(f => f - 186), Y = [.12, .2, .8, .8, .7, 1, 1.5, 1.5, 1, .3, .12]; const A = { ev: { start: 13, top: 37, impact: 46.93, finish: 64 }, n: 97 }, ka = this.key(A), ko = this.key(this.ob); this.fast = t => interp(lin(t, ko, ka), X, Y);
+    const X = [186, 197, 204, 220, 225, 229, 232, 236, 242, 250, 283].map(f => f - 186), Y = [.12, .2, .8, .8, .7, 1, 1.5, 1.5, 1, .3, .12]; const A = { ev: { start: 13, top: 37, impact: 46.93, finish: 64 }, n: 97 }, ka = this.key(A), ko = this.key(this.ob); const kt = this.key(this.tpl); this.fast = this.ob.when ? t => interp(lin(this.warp(t), kt, ka), X, Y) : t => interp(lin(t, ko, ka), X, Y);
   }
   blocks() {                            // one residual block per observed moment
     const { ob, rig, tpl } = this, B = this.B = [], ev = ob.ev;
@@ -53,7 +53,7 @@ export class Solver {
     const L = this.L = [], add = (n, rb) => { const s = L.length; for (let i = 0; i < n; i++) L.push(rb ? [i % rb === 0 ? rb : -1] : [0]); return s; };
     this.at = { kp: add(24, 2), head: add(10, 2), foot: add(8, 2), club: add(2, 2), l1: add(1, 1), l2: add(1, 1), butt: add(2, 2), grip: add(9), floor: add(24), anchor: add(8), m3: add(36, 3), pose: add(ND), depth: add(4), lim: add(12), dz: add(1), low: add(1), arc: add(1), ballpos: add(2), addr: add(6), imp: add(6) }; this.NR = L.length;
     // near the ball the club head travels a shallow arc, whatever the swing
-    for (const b of B) { const s = lin(b.t, this.key(ob), this.key(tpl)); b.arc = (b.t > ev.start && s < tpl.ev.start + 6) || (b.sub && abs(b.t - ev.impact) < 1.1); }
+    for (const b of B) { const s = this.warp(b.t); b.arc = (b.t > ev.start && s < tpl.ev.start + 6) || (b.sub && abs(b.t - ev.impact) < 1.1); }
     this.stand = ({ driver: [1.05, -.15], wood: [.95, -.10], iron: [.80, -.03] })[ob.club].map(v => v * ob.S); this.anchor = null; this.face0 = null;
   }
   residual(b, q, G, r, W) {

@@ -7,7 +7,7 @@
 | `app.js`, `viewer.js`, `people.js`, `clubmesh.js` | 보기 화면, 사람·클럽 그리기 |
 | `metrics.js` | 각도·높이·템포 계산 |
 | `add.js`, `store.js` | 영상 추가 순서, 브라우저 저장 |
-| `analyse.js`, `fuse.js`, `club.js`, `track.js` | 영상에서 몸·클럽·화면 흔들림 찾기 |
+| `analyse.js`, `fuse.js`, `club.js`, `track.js`, `tip.js` | 영상에서 몸·클럽·공·화면 흔들림을 자동으로 찾기 |
 | `solver.js`, `worker.js`, `model.js` | 3D 골격 맞추기 |
 | `bytes.js` | 텍스트(base64)로 둔 이진 자료 풀기 |
 

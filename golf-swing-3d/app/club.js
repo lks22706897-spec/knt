@@ -42,8 +42,3 @@ export function shaft(d, w, h, hand, size) { // straight thin things that start 
   return out;
 }
 export const dA = (a, b) => { const d = (a - b) % (2 * PI); return d > PI ? d - 2 * PI : d < -PI ? d + 2 * PI : d; };
-export function choose(cands, fixed, rate, cost = () => 0) { // one direction per frame: strong, turning smoothly, and through the tapped frames
-  const n = cands.length, C = cands.map((c, t) => fixed[t] != null ? [{ a: fixed[t], score: 1e3, tap: true }] : [...c, null]); let prev = [[0, null, 0, 1, -1]]; const hist = [];
-  for (let t = 0; t < n; t++) { const top = max(1, ...C[t].filter(Boolean).map(c => c.score)); const cur = C[t].map(c => { let best = null; prev.forEach((s, k) => { let f, v = s[2]; if (!c) f = s[0] + 1.6; else if (s[1] == null) { f = s[0] + 1 - min(c.score / 400, 1); v = null; } else { const step = dA(c.a, s[1]) / s[3], e = v == null ? abs(step) / rate(t) : min(abs(step) / rate(t), abs(step - v) / (rate(t) * .6)); f = s[0] + min(e * e, 8) + 1 - min(c.score / 400, 1); v = step; } if (c && !c.tap) f += cost(t, c); if (!best || f < best[0]) best = [f, c ? c.a : s[1], c ? v : s[2], c ? 1 : s[3] + 1, k, c]; }); return best; }); hist.push(cur); prev = cur; }
-  let k = 0; prev.forEach((s, i) => { if (s[0] < prev[k][0]) k = i; }); const out = Array(n); for (let t = n - 1; t >= 0; t--) { const s = hist[t][k]; out[t] = s[5]; k = s[4]; } return out;
-}

@@ -102,6 +102,8 @@ dialog>header button,.foot button:not(.main),#rStop{height:44px;padding:0 14px;b
 #iPic{display:block;margin:0 auto;max-width:100%;height:auto;max-height:calc(100dvh - 260px);border-radius:8px;background:#2b231b}
 .bar{display:flex;align-items:center;gap:8px;margin:12px 0 6px}
 .bar button{width:48px;height:48px;border-radius:8px;background:var(--key);flex:none}
+.bar span{flex:1;text-align:center;font-weight:600;white-space:pre}
+.bar button:disabled{opacity:.35}
 .bar input{flex:1;height:44px;accent-color:var(--ink);margin:0}
 .foot{display:flex;align-items:center;gap:12px;margin-top:8px}
 .foot .main{flex:1;width:auto}
@@ -110,10 +112,11 @@ dialog>header button,.foot button:not(.main),#rStop{height:44px;padding:0 14px;b
 #runB{display:block;height:100%;width:0;background:var(--ink)}
 #runP{font-variant-numeric:tabular-nums;margin:8px 0}
 #rStop{align-self:flex-start;margin-top:8px}
-#cPic{display:block;width:100%;flex:1 1 320px;height:calc(100dvh - 300px);margin-top:8px;border-radius:8px;touch-action:none;cursor:crosshair;background:#2b231b}
-.opt{display:flex;align-items:center;gap:14px;min-height:48px}
-.opt span{flex:1;font-weight:600;white-space:pre}
+#cPic{display:block;width:100%;flex:1 1 320px;height:calc(100dvh - 350px);margin-top:8px;border-radius:8px;touch-action:none;cursor:crosshair;background:#2b231b}
+.opt{display:flex;align-items:center;justify-content:space-between;gap:14px;min-height:48px}
 .opt label{display:flex;align-items:center;gap:8px;font-size:15px;min-height:44px}.opt label[hidden]{display:none}
 .opt input{width:20px;height:20px;accent-color:var(--ink);margin:0}
-#cZoom{height:44px;padding:0 16px;border-radius:8px;background:var(--key)}
+#cZoom{margin-left:auto;height:44px;padding:0 16px;border-radius:8px;background:var(--key)}
 #dF{font-size:16px;margin:0}
+#dGo{margin:16px 0 20px}
+#add [data-step=done] .foot button{flex:1;padding:0 6px}

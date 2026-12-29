@@ -3,7 +3,8 @@ import * as K from './club.js';
 import { bytes, bundle } from './bytes.js';
 import { dA } from './club.js';
 import { fuse } from './fuse.js';
-import { events, expected, shaftPath, pickTimes, observe } from './track.js';
+import { events, table, plain, lens, expected, sync, shaftRules, pickTimes, observe } from './track.js';
+import { reach, tips, ballSpot, ballTimes, ballGone } from './tip.js';
 const sleep = (t = 0) => new Promise(r => setTimeout(r, t)), { min, max, round, hypot } = Math;
 const SWAP = [0, 4, 5, 6, 1, 2, 3, 8, 7, 10, 9, ...Array.from({ length: 22 }, (_, i) => i % 2 ? i + 10 : i + 12)];
 export class Cancelled extends Error { }
@@ -65,21 +66,28 @@ export async function analyse(clip, info, meta, tpl, say, stop) {
   const ref = K.pyramid(K.gray(await load(0), w * h), w, h), near = K.corners(ref[0], (x, y) => inBox(x, y) || y < Y1 - 150), all = K.corners(ref[0], inBox), M = []; let gN = [1, 0, 0, 0], gA = gN, base = null;
   for (let i = 0; i < n; i++) { check(); const cur = K.pyramid(K.gray(await load(i), w * h), w, h), a = K.shake(ref, all, cur, gA), b = near.length >= 24 ? K.shake(ref, near, cur, gN) : { n: 0 }; gA = a.m; if (b.n >= 15) { gN = b.m; base = { near: b.m, all: a.m }; } else if (base) { const d = mul(a.m, K.inverse(base.all)); gN = mul(d, base.near); } else gN = a.m; M.push(gN); say('화면 흔들림 보정', .60 + .12 * (i + 1) / n); if (i % 3 === 0) await sleep(); }
   const still = []; for (let i = 0; i < 21; i++) { const j = round(i * (n - 1) / 20); still.push(K.steady(await load(j), w, h, M[j])); } const bg = K.backdrop(still); still.length = 0;
-  const inv = M.map(K.inverse), kp = P.map((p, t) => p.map(q => [...K.move(inv[t], q[0], q[1]), q[2]])), hands = F0.hands.map((q, t) => K.move(inv[t], q[0] * s, q[1] * s)), cands = [];
-  for (let i = 0; i < n; i++) { check(); cands.push(K.shaft(K.change(K.steady(await load(i), w, h, M[i]), bg, w, h), w, h, hands[i], F0.size * s)); say('클럽 찾기', .72 + .28 * (i + 1) / n); if (i % 2 === 0) await sleep(); }
-  const size = F0.size * s, ev = events(hands, before, size, fps), exp = expected(meta, tpl, ev, n, info.view === 'face'), line = shaftPath({ cands, kp, ev, exp, fps }), keys = pickTimes(ev, n);
-  const A0 = { cands, kp, hands, ev, exp, fps, keys, size, line, view: info.view, taps: {} }; guess(A0); const taps = A0.taps, h0 = taps[keys[0]].head, ball = info.view === 'face' ? [h0[0] + size * .03, h0[1] + size * .01] : [h0[0] + size * .05, h0[1] + size * .02];
-  return { n, fps, times, blobs, z, s, W, H, w, h, M, kp, m3: world, hands, cands, ev, exp, line, keys, taps, ball, size, info };
+  const size = F0.size * s, inv = M.map(K.inverse), kp = P.map((p, t) => p.map(q => [...K.move(inv[t], q[0], q[1]), q[2]])), hands = F0.hands.map((q, t) => K.move(inv[t], q[0] * s, q[1] * s)), cands = [], prof = [];
+  for (let i = 0; i < n; i++) { check(); const d = K.change(K.steady(await load(i), w, h, M[i]), bg, w, h), c = K.shaft(d, w, h, hands[i], size); cands.push(c); prof.push(c.map(L => reach(d, w, h, L, size))); say('클럽 찾기', .72 + .27 * (i + 1) / n); if (i % 2 === 0) await sleep(); }
+  const A = { n, fps, times, blobs, z, s, W, H, w, h, M, kp, m3: world, hands, cands, prof, table: table(meta, tpl, info.view === 'face'), taps: {}, size, info }, time = impact => { const ev = A.ev = events(hands, impact, size, fps); A.keys = pickTimes(ev, n); A.taps = {}; find(A); return ev; }; let ev = time(before);
+  // the ball: at rest beside the club head before the swing, gone after it
+  const rest = A.club.slice(0, ev.start + 1).filter(c => c?.head && c.w > .3).map(c => c.head), mid = i => rest.map(p => p[i]).sort((a, b) => a - b)[rest.length >> 1], h0 = rest.length ? [mid(0), mid(1)] : A.taps[A.keys[0]].head, use = ballTimes(ev, n, fps), pic = {}, get = async t => pic[t] ??= K.steady(await load(t), w, h, M[t]); for (const t of [...use.before, ...use.after]) await get(t);
+  const b = ballSpot({ rgb: t => pic[t], w, h, head: h0, size, ...use }); A.ball = b?.p ?? (info.view === 'face' ? [h0[0] + size * .03, h0[1] + size * .01] : [h0[0] + size * .05, h0[1] + size * .02]); A.ballSeen = !!b;
+  if (b) { const g = await ballGone({ get, w, ball: b.p, size, ...use, guess: before, n, fps }); if (g != null) time(g); A.gone = g; } say('클럽 찾기', 1); return A;
 }
 const floorTo = (t, d) => Math.floor(t / d + 1e-6) * d, floorN = x => Math.floor(x + 1e-6), mul = (a, b) => [a[0] * b[0] - a[1] * b[1], a[1] * b[0] + a[0] * b[1], a[0] * b[2] - a[1] * b[3] + a[2], a[1] * b[2] + a[0] * b[3] + a[3]];
-// where grip end and club head should be in the frames people check; frames already checked steer the others
-export function guess(A) {
-  const { keys, size, ev, exp } = A, fixed = Object.fromEntries(Object.entries(A.taps).filter(([, q]) => q.done && !q.off)), line = shaftPath({ cands: A.cands, kp: A.kp, ev, exp, taps: fixed, fps: A.fps }), g = size * .06, known = [], r = [];
-  line.forEach((L, t) => { if (!L) return; known.push([t, dA(L.a, exp[t].a), L.tap ? 3 : min(1, L.score / 300)]); }); for (let t = 0; t <= ev.start; t++) if (line[t] && !line[t].tap) r.push((line[t].len + g) / exp[t].len); for (const t in fixed) if (exp[t].len > 200) r.push(hypot(fixed[t].head[0] - fixed[t].butt[0], fixed[t].head[1] - fixed[t].butt[1]) / exp[t].len); r.sort((a, b) => a - b); const k = r.length ? r[r.length >> 1] : size / 480;
-  for (const t of keys) { if (A.taps[t]?.done) continue; const L = line[t] && !line[t].tap ? line[t] : null, q = A.hands[t]; let a = L?.a; if (!L) { let s = 0, w = 0; for (const [u, d, z] of known) { const e = z * Math.exp(-Math.abs(u - t) / (2.5 * A.fps / 30)); s += e * d; w += e; } a = exp[t].a + (w > .02 ? s / w : 0); }
-    const c = L ? [L.x, L.y] : q, want = exp[t].len * k - g, len = L && L.len > .75 * want ? L.len : want; A.taps[t] = { butt: [c[0] - Math.cos(a) * g, c[1] - Math.sin(a) * g], head: [c[0] + Math.cos(a) * len, c[1] + Math.sin(a) * len], off: false, done: false }; }
+const setBy = A => Object.fromEntries(Object.entries(A.taps).filter(([, q]) => q.done && !q.off));
+// club direction and head in every frame, and from them the points shown in the frames a person may correct; corrected frames steer the others
+export function find(A) {
+  const { keys, size, ev, kp, fps, n } = A, see = exp => tips({ prof: A.prof, cands: A.cands, kp, size, ev, exp, fps, fix: setBy(A), ...shaftRules({ kp, ev, exp, fps }) }); let exp = expected(A.table, plain(A.table, ev, n)), club = see(exp);
+  exp = A.exp = expected(A.table, sync({ T: A.table, club, kp, hands: A.hands, ev, n, fps, size })); club = A.club = see(exp); // again, now that the rhythm of this swing is known
+  const g = size * .06, known = []; club.forEach((c, t) => { if (c) known.push([t, dA(c.L.a, exp[t].a), c.set ? 3 : min(1, c.L.score / 300)]); });
+  for (const t of keys) { const old = A.taps[t]; if (old?.done) continue; const L = club[t]?.L; let a = L?.a; if (!L) { let s = 0, w = 0; for (const [u, d, z] of known) { const e = z * Math.exp(-Math.abs(u - t) / (2.5 * fps / 30)); s += e * d; w += e; } a = exp[t].a + (w > .02 ? s / w : 0); }
+    const c = L ? [L.x, L.y] : A.hands[t], len = club[t]?.len ?? exp[t].len * club.scale - g; A.taps[t] = { butt: [c[0] - Math.cos(a) * g, c[1] - Math.sin(a) * g], head: [c[0] + Math.cos(a) * len, c[1] + Math.sin(a) * len], off: old?.off ?? false, done: false }; }
+  if (A.pts) place(A, A.pts);
 }
-export function prepare(A) {            // after the points were checked: the solver's input
-  const taps = Object.fromEntries(Object.entries(A.taps).filter(([, q]) => !q.off)), line = shaftPath({ cands: A.cands, kp: A.kp, ev: A.ev, exp: A.exp, taps, fps: A.fps }).map(c => c && !c.tap ? c : null);
-  return observe({ kp: A.kp, m3: A.m3, line, taps, ball: A.ball, ev: A.ev, n: A.n, fps: A.fps, s: A.s, W: A.w, H: A.h, info: A.info });
+export function place(A, pts) {         // where the club was hidden, show the finished 3D club in the frames a person may correct
+  A.pts = pts; const { uncv } = lens(A.w, A.h, A.s); for (const t of A.keys) { const p = pts[t]; if (!A.taps[t].done && p && !(A.club[t]?.head && A.club[t].w > .45)) { A.taps[t].butt = uncv(p.slice(0, 2)); A.taps[t].head = uncv(p.slice(2)); } }
+}
+export function prepare(A, tables) {    // the solver's input; for each starting swing, how its rhythm matches this one
+  const club = A.club.map((c, t) => A.taps[t]?.off ? null : c); club.scale = A.club.scale; const ob = observe({ kp: A.kp, m3: A.m3, club, ball: A.ball, ev: A.ev, n: A.n, fps: A.fps, s: A.s, W: A.w, H: A.h, info: A.info, size: A.size }); ob.sync = tables.map(T => sync({ T, club, kp: A.kp, hands: A.hands, ev: A.ev, n: A.n, fps: A.fps, size: A.size })); return ob;
 }
