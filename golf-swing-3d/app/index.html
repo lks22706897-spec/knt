@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>골프 스윙 3D 비교</title>
-<meta name="claude:search" content="3D golf swing app. Turns golf swing videos into 3D figures seen from the front, the side and overhead, plays them from 1x to 1/16x, and compares two golfers side by side or laid over each other with angle and tempo differences. A person adds a swing by choosing a video file, marking impact; the body, the club and the ball are found automatically and everything runs in the browser. Also: swing analyser, swing comparison, slow motion golf swing, grip review.">
+<meta name="claude:search" content="3D golf swing app. Turns golf swing videos into 3D figures seen from the front, the side and overhead, plays them from 1x to 1/16x, and compares two golfers side by side or laid over each other with angle differences, and compares their tempo: backswing and downswing times, their ratio and how the club speeds up. A person adds a swing by choosing a video file and, only when the hit cannot be heard, marking impact; the body, the club and the ball are found automatically and everything runs in the browser. Also: swing analyser, swing comparison, slow motion golf swing, grip review.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;600&display=swap">
 <link rel="stylesheet" href="./style.css">
@@ -18,11 +18,20 @@
     <div class="row" id="speeds"></div>
     <div class="row" id="views"></div>
     <div class="row" id="modes"></div>
-    <section id="sheet" hidden>
+    <section id="sheet" class="sheet" hidden>
       <div id="phases"></div>
-      <table><thead><tr><td></td><th id="hA"><i></i></th><th id="hB"><i></i></th><th>차이</th></tr></thead><tbody id="rows"></tbody><tbody id="tempo"></tbody></table>
+      <table><thead><tr><td></td><th class="hA"><i></i></th><th class="hB"><i></i></th><th>차이</th></tr></thead><tbody id="rows"></tbody></table>
       <div id="opts"><label><input type="checkbox" id="oSync">동작 구간을 맞춰 재생</label><label><input type="checkbox" id="oHeight">키를 같게 맞춤</label><label><input type="checkbox" id="oBall">공 위치 기준으로 겹치기</label><label><input type="checkbox" id="oLines">뼈대 선으로 보기</label></div>
       <p class="note">뒤에서 찍은 영상은 좌우 체중 이동이 보이지 않아 수치에 넣지 않았습니다. 차이가 측정 오차보다 작으면 ‘비슷’으로 표시하며, 직접 추가한 스윙은 오차가 더 커서 기준을 넓게 잡습니다.</p>
+    </section>
+    <section id="beat" class="sheet" hidden>
+      <p id="bSay"></p>
+      <div class="seg" id="bHow"><div id="bAlign"></div><button id="bSlow" type="button">1/4x</button></div>
+      <div id="bPlot"></div>
+      <p id="bNow"></p>
+      <table><thead><tr><td></td><th class="hA"><i></i></th><th class="hB"><i></i></th><th>차이</th></tr></thead><tbody id="tempo"></tbody></table>
+      <p id="bOdd"></p>
+      <p class="note">두 스윙을 실제 시간 그대로 함께 재생합니다. 클럽이 움직이기 시작한 때를 출발로 봅니다. 측정 오차보다 작은 차이는 ‘비슷’으로 표시합니다. 기준은 백스윙 0.08초, 다운스윙 0.04초이고, 직접 추가한 스윙은 오차가 더 커서 0.15초와 0.06초입니다.</p>
     </section>
   </div>
 </div>

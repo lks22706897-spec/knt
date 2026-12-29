@@ -7,7 +7,7 @@ const PHASE = ['start', 'top', 'impact', 'finish'];
 const interp = (x, X, Y) => { const n = X.length; let i = 0; while (i < n - 2 && x > X[i + 1]) i++; const w = X[i + 1] - X[i] || 1; return Y[i] + (x - X[i]) * (Y[i + 1] - Y[i]) / w; };
 export class Viewer {
   constructor(stage, rig, body) {
-    Object.assign(this, { stage, rig, body, people: [], mode: 'one', active: 0, view: 'all', hands: false, turn: [0, 0], sync: 'motion', height: true, anchor: 'feet', lines: true, zoom: 1, time: 0, W: 0, H: 0, panels: [] });
+    Object.assign(this, { stage, rig, body, people: [], mode: 'one', active: 0, view: 'all', hands: false, turn: [0, 0], sync: 'motion', align: 'impact', height: true, anchor: 'feet', lines: true, zoom: 1, time: 0, W: 0, H: 0, panels: [] });
     const gl = this.gl = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: location.hash === '#capture' });
     gl.setClearColor(0xd9cbb6); gl.autoClear = false; gl.shadowMap.enabled = true; gl.shadowMap.type = T.PCFShadowMap; gl.shadowMap.autoUpdate = false; gl.toneMapping = T.NoToneMapping; stage.prepend(gl.domElement);
     const s = this.scene = new T.Scene(); s.add(new T.HemisphereLight(0xffffff, 0xbfae97, 1.5));
@@ -25,8 +25,8 @@ export class Viewer {
     this.people.forEach((p, i) => { if (!p) return; const s = this.scaleOf(i), o = this.anchor === 'ball' ? [p.data.ball[0] - .78, 0, p.data.ball[2] - .1] : p.stance; p.place(s, [-o[0] * s, 0, -o[2] * s]); });
     const old = this.dur ? this.time / this.dur : 0, on = this.shown.map(i => this.people[i]), lead = on[0], d = lead.data, e = d.ev;
     if (this.pair && this.sync === 'real') {
-      const pre = Math.max(...on.map(p => p.data.ev.impact / p.data.fps)), post = Math.max(...on.map(p => (p.sw.n - 1 - p.data.ev.impact) / p.data.fps)); this.dur = pre + post;
-      this.frames = t => on.map(p => p.data.ev.impact + (t - pre) * p.data.fps); this.times = i => PHASE.map(k => pre + (on[i].data.ev[k] - on[i].data.ev.impact) / on[i].data.fps);
+      const z = this.align, pre = Math.max(...on.map(p => p.data.ev[z] / p.data.fps)), post = Math.max(...on.map(p => (p.sw.n - 1 - p.data.ev[z]) / p.data.fps)); this.dur = pre + post; this.zero = pre;
+      this.frames = t => on.map(p => p.data.ev[z] + (t - pre) * p.data.fps); this.times = i => PHASE.map(k => pre + (on[i].data.ev[k] - on[i].data.ev[z]) / on[i].data.fps);
     } else {
       this.dur = (lead.sw.n - 1) / d.fps; const key = p => [0, ...PHASE.map(k => p.data.ev[k]), p.sw.n - 1];
       this.frames = t => on.map((p, i) => i ? interp(t * d.fps, key(lead), key(p)) : t * d.fps); this.times = () => PHASE.map(k => e[k] / d.fps);

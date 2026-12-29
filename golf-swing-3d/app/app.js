@@ -2,7 +2,8 @@ import { Rig, loadBody } from './model.js';
 import { Viewer, COLORS } from './viewer.js';
 import { bytes } from './bytes.js';
 import { list, remove, recall, keep } from './store.js';
-import { METRICS, measure, tempo } from './metrics.js';
+import { METRICS, measure } from './metrics.js';
+import { Beat, compare, sentence, odd } from './tempo.js';
 const $ = id => document.getElementById(id), stage = $('stage'), wait = $('wait');
 const get = async (u, fn = r => r.json()) => { const r = await fetch(u); if (!r.ok) throw new Error(u + ' ' + r.status); return fn(r); };
 const fail = e => { wait.textContent = '불러오지 못했습니다. 새로고침해 주세요.'; throw e; };
@@ -15,14 +16,15 @@ const names = () => v.people.map(p => p?.data.name ?? '');
 
 // ---------- playback ----------
 const speeds = [[1, '1x'], [1 / 2, '1/2x'], [1 / 4, '1/4x'], [1 / 8, '1/8x'], [1 / 16, '1/16x']];
-let playing = !matchMedia('(prefers-reduced-motion:reduce)').matches, seq = false, si = 0, hold = 0, last = 0, at = 'now', diff = false;
+let playing = !matchMedia('(prefers-reduced-motion:reduce)').matches, seq = false, si = 0, hold = 0, last = 0, at = 'now', panel = '', before = null;
 const row = (id, list) => { $(id).innerHTML = list.map(([k, n]) => `<button data-k="${k}">${n}</button>`).join(''); };
-row('speeds', [...speeds.map(([, n], i) => [i, n]), ['seq', '연속']]); row('views', [['all', '전체'], ['front', '정면'], ['side', '측면'], ['top', '항공'], ['hands', '손 확대']]); row('modes', [['one', '한 명'], ['side', '나란히'], ['over', '겹치기'], ['diff', '차이 보기']]);
-row('phases', [['now', '지금'], ['address', '어드레스'], ['top', '탑'], ['impact', '임팩트'], ['finish', '피니시']]);
+row('speeds', [...speeds.map(([, n], i) => [i, n]), ['seq', '연속']]); row('views', [['all', '전체'], ['front', '정면'], ['side', '측면'], ['top', '항공'], ['hands', '손 확대']]); row('modes', [['one', '한 명'], ['side', '나란히'], ['over', '겹치기'], ['diff', '자세 차이'], ['tempo', '템포']]);
+row('bAlign', [['start', '출발에 맞춤'], ['impact', '임팩트에 맞춤']]); row('phases', [['now', '지금'], ['address', '어드레스'], ['top', '탑'], ['impact', '임팩트'], ['finish', '피니시']]);
 const press = (id, on) => { for (const b of $(id).children) b.setAttribute('aria-pressed', !!on(b.dataset.k)); };
 function marks() {
   $('marks').innerHTML = v.marks.map(([n, t]) => `<button data-t="${t}" style="left:${t / v.dur * 100}%">${n}</button>`).join(''); document.querySelectorAll('#bar b').forEach(b => b.remove());
-  for (const [, t] of v.marks.slice(1)) { const b = document.createElement('b'); b.style.left = t / v.dur * 100 + '%'; $('bar').insertBefore(b, $('fill')); }
+  const own = v.pair && v.sync === 'real';  // in real time each swing has its own moments
+  for (const i of own ? [0, 1] : [0]) for (const t of own ? v.times(i).slice(1) : v.marks.slice(1).map(m => m[1])) { const b = document.createElement('b'); b.style.left = t / v.dur * 100 + '%'; if (own) b.style.background = COLORS[i]; $('bar').insertBefore(b, $('fill')); }
 }
 v.onlayout = cells => {
   $('tags').replaceChildren(...cells.map((c, i) => {
@@ -31,22 +33,34 @@ v.onlayout = cells => {
   }));
 };
 function ui() {
-  $('rate').textContent = speeds[si][1]; stage.classList.toggle('close', v.hands || v.view !== 'all'); $('play').textContent = playing ? '정지' : '재생'; document.body.classList.toggle('diff', diff); $('sheet').hidden = !diff;
-  press('speeds', k => k === 'seq' ? seq : !seq && +k === si); press('views', k => k === 'hands' ? v.hands : k === v.view); press('modes', k => k === 'diff' ? diff : k === v.mode); press('phases', k => k === at);
+  $('rate').textContent = speeds[si][1]; stage.classList.toggle('close', v.hands || v.view !== 'all'); $('play').textContent = playing ? '정지' : '재생'; document.body.classList.toggle('panel', !!panel); $('sheet').hidden = panel !== 'diff'; $('beat').hidden = panel !== 'tempo';
+  press('speeds', k => k === 'seq' ? seq : !seq && +k === si); press('views', k => k === 'hands' ? v.hands : k === v.view); press('modes', k => k === 'diff' || k === 'tempo' ? k === panel : k === v.mode); press('bAlign', k => k === v.align); $('bSlow').setAttribute('aria-pressed', si === 2); press('phases', k => k === at);
   const two = v.people[0] && v.people[1]; for (const b of $('modes').children) b.disabled = !two && b.dataset.k !== 'one';
   document.querySelectorAll('.slot').forEach((b, i) => { b.querySelector('span').textContent = names()[i] || '비어 있음'; b.classList.toggle('dim', !v.shown.includes(i)); b.firstElementChild.setAttribute('aria-pressed', v.shown.includes(i)); });
   for (const [id, on] of [['oSync', v.sync === 'motion'], ['oHeight', v.height], ['oBall', v.anchor === 'ball'], ['oLines', v.lines]]) $(id).checked = on;
-  v.dirty = true;
+  if (panel === 'tempo') tempoSheet(); v.dirty = true;
 }
 const fmt = (x, u) => (Math.abs(x) < .5 ? 0 : Math.round(x)) + u;
 function table() {
-  if (!diff || !v.people[0] || !v.people[1]) return; const fr = at === 'now' ? (v.pair ? v.now : null) : null;
+  if (panel !== 'diff' || !v.people[0] || !v.people[1]) return; const fr = at === 'now' ? (v.pair ? v.now : null) : null;
   const wide = v.people.some(p => p.data.fit) ? 2 : 1;   // swings made from a video on this device are less exact
   const m = [0, 1].map(i => measure(v.people[i].sw, fr ? Math.min(Math.max(fr[i], 0), v.people[i].sw.n - 1) : at === 'now' ? v.time * v.people[i].data.fps : v.people[i].data.ev[at], v.scaleOf(i)));
   $('rows').innerHTML = METRICS.map(([k, n, u, tol]) => { let d = Math.round(m[1][k]) - Math.round(m[0][k]); if (u === '°') d = ((d + 540) % 360) - 180; const big = Math.abs(d) >= tol * wide; return `<tr class="${big ? 'big' : ''}"><th scope="row">${n}</th><td>${fmt(m[0][k], u)}</td><td>${fmt(m[1][k], u)}</td><td>${big ? (d > 0 ? '+' : '−') + Math.abs(Math.round(d)) + u : '비슷'}</td></tr>`; }).join('');
-  const t = [0, 1].map(i => tempo(v.people[i].data)), s = x => x.toFixed(2) + '초'; $('tempo').innerHTML = [['백스윙 시간', 'back', s, .08], ['다운스윙 시간', 'down', s, .04], ['백:다운 비율', 'ratio', x => x.toFixed(1) + ' : 1', .3]].map(([n, k, f, tol]) => { const d = t[1][k] - t[0][k]; return `<tr class="${Math.abs(d) >= tol ? 'big' : ''}"><th scope="row">${n}</th><td>${f(t[0][k])}</td><td>${f(t[1][k])}</td><td>${Math.abs(d) >= tol ? (d > 0 ? '+' : '−') + (k === 'ratio' ? Math.abs(d).toFixed(1) : s(Math.abs(d))) : '비슷'}</td></tr>`; }).join('');
 }
-function place() { const p = v.time / v.dur * 100; $('knob').style.left = $('fill').style.width = p + '%'; $('bar').setAttribute('aria-valuenow', Math.round(p)); $('bar').setAttribute('aria-valuetext', v.time.toFixed(2) + '초'); }
+// ---------- tempo ----------
+const beat = new Beat($('bPlot'), $('bNow'), t => seek(t)); let drawn = '';
+function tempoSheet() {
+  if (!v.pair) return; const D = v.people.map(p => p.data), c = compare(...D), key = [...chosen, JSON.stringify(D.map(d => [d.name, d.ev])), v.align, v.zero, $('bPlot').clientWidth].join(); if (key === drawn && !stale) return; drawn = key; stale = false; beat.draw(v.people, v.zero, v.align); beat.move(v.time);
+  $('bSay').textContent = sentence(D[1].name, c); const s = x => x.toFixed(2) + '초', q = x => x.toFixed(1) + ' : 1';
+  $('tempo').innerHTML = [['백스윙', 'back', s], ['다운스윙', 'down', s], ['백스윙 : 다운스윙', 'ratio', q], ['합계', 'all', s]].map(([n, k, f]) => { const d = c.d[k]; return `<tr class="${d ? 'big' : ''}"><th scope="row">${n}</th><td>${f(c.A[k])}</td><td>${f(c.B[k])}</td><td>${d ? (d > 0 ? '+' : '−') + (k === 'ratio' ? Math.abs(d).toFixed(1) : s(Math.abs(d))) : '비슷'}</td></tr>`; }).join('');
+  const bad = D.filter(odd).map(d => d.name); $('bOdd').textContent = bad.length ? `${bad.join(', ')}: 시간이 보통 스윙과 많이 다릅니다. 영상을 추가할 때 촬영 속도(보통, 슬로)를 맞게 골랐는지 확인해 주세요.` : '';
+}
+let stale = false;
+function show(p) {                      // '', 'diff' or 'tempo'; tempo plays in real time, the rest keeps the choice made before
+  if (p === panel) p = ''; if (panel === 'tempo' && before) { v.sync = before; v.align = 'impact'; before = null; } panel = p; if (p && v.mode === 'one') v.mode = 'over';
+  if (p === 'tempo') { before = v.sync; v.sync = 'real'; v.align = recall('align') === 'impact' ? 'impact' : 'start'; si = 0; seq = false; stale = true; }
+}
+function place() { if (panel === 'tempo') beat.move(v.time); const p = v.time / v.dur * 100; $('knob').style.left = $('fill').style.width = p + '%'; $('bar').setAttribute('aria-valuenow', Math.round(p)); $('bar').setAttribute('aria-valuetext', v.time.toFixed(2) + '초'); }
 function seek(t, stop = true) { v.time = Math.min(v.dur, Math.max(0, t)); hold = 0; if (stop && playing) { playing = false; ui(); } v.dirty = true; }
 const reset = () => { v.turn = [0, 0]; v.zoom = 1; };
 const change = fn => { fn(); v.refresh(); marks(); ui(); };
@@ -59,10 +73,12 @@ $('play').onclick = () => { playing = !playing; if (playing && v.time >= v.dur) 
 $('marks').onclick = e => { if (e.target.dataset.t) seek(+e.target.dataset.t); };
 $('speeds').onclick = e => { const k = e.target.dataset.k; if (k === undefined) return; if (k === 'seq') { seq = true; si = 0; v.time = 0; } else { seq = false; si = +k; if (v.time >= v.dur) v.time = 0; } playing = true; hold = 0; ui(); };
 $('views').onclick = e => { const k = e.target.dataset.k; if (!k) return; if (k === 'hands') v.hands = !v.hands; else v.view = k; reset(); v.layout(); ui(); };
-$('modes').onclick = e => { const k = e.target.dataset.k; if (!k) return; if (k === 'diff') { diff = !diff; if (diff && v.mode === 'one') v.mode = 'over'; } else { v.mode = k; if (k === 'one') diff = false; } change(() => {}); };
+$('modes').onclick = e => { const k = e.target.dataset.k; if (!k) return; if (k === 'diff' || k === 'tempo') show(k); else { if (k === 'one') show(''); v.mode = k; } change(() => {}); if (panel === 'tempo' && k === 'tempo') { seek(0, false); if (!matchMedia('(prefers-reduced-motion:reduce)').matches) playing = true; ui(); } };
+$('bSlow').onclick = () => { si = si === 2 ? 0 : 2; seq = false; if (v.time >= v.dur) v.time = 0; playing = true; hold = 0; ui(); };
+$('bAlign').onclick = e => { const k = e.target.dataset.k; if (!k) return; keep('align', k); change(() => { v.align = k; }); };
 $('phases').onclick = e => { const k = e.target.dataset.k; if (!k) return; at = k; if (k !== 'now') { const i = { address: 0, top: 1, impact: 2, finish: 3 }[k]; seek(v.marks[i][1]); } ui(); };
 $('oSync').onchange = e => change(() => { v.sync = e.target.checked ? 'motion' : 'real'; }); $('oHeight').onchange = e => change(() => { v.height = e.target.checked; }); $('oBall').onchange = e => change(() => { v.anchor = e.target.checked ? 'ball' : 'feet'; }); $('oLines').onchange = e => { v.lines = e.target.checked; ui(); };
-document.querySelectorAll('.slot').forEach((b, i) => { b.style.setProperty('--c', COLORS[i]); b.lastElementChild.onclick = () => library(i); b.firstElementChild.onclick = () => { if (v.people[i]) change(() => { reset(); v.mode = 'one'; v.active = i; diff = false; }); }; });
+document.querySelectorAll('.slot').forEach((b, i) => { b.style.setProperty('--c', COLORS[i]); b.lastElementChild.onclick = () => library(i); b.firstElementChild.onclick = () => { if (v.people[i]) change(() => { reset(); show(''); v.mode = 'one'; v.active = i; }); }; });
 // tap a picture to enlarge that direction, tap again to go back; in the hands view, drag to turn
 let grab = null, pinch = 0; const fingers = new Map();
 stage.addEventListener('pointerdown', e => { fingers.set(e.pointerId, [e.clientX, e.clientY]); if (fingers.size === 2) { const [a, b] = [...fingers.values()]; pinch = Math.hypot(a[0] - b[0], a[1] - b[1]) / v.zoom; if (grab) grab.moved = true; return; } grab = { x: e.clientX, y: e.clientY, t: [...v.turn], moved: false }; if (v.hands || v.view !== 'all') stage.setPointerCapture(e.pointerId); });
@@ -86,7 +102,7 @@ function tick(now) {
   if (v.dirty) { v.dirty = false; v.draw(); place(); if (now - shownAt > 90 || !playing) { shownAt = now; table(); v.poseAll(v.time); } }
   requestAnimationFrame(tick);
 }
-new ResizeObserver(() => { v.layout(); v.draw(); }).observe(stage);
+new ResizeObserver(() => { v.layout(); v.draw(); }).observe(stage); new ResizeObserver(() => { if (panel === 'tempo') tempoSheet(); }).observe($('bPlot'));
 if (location.hash === '#capture') document.body.classList.add('film');
 marks(); ui(); wait.remove(); requestAnimationFrame(tick);
-window.app = { v, seek, ui, change, setDiff(d, p) { diff = d; at = p ?? at; ui(); table(); }, table, ready: true, stop() { playing = false; ui(); } };
+window.app = { v, seek, ui, change, setDiff(d, p) { if (d !== (panel === 'diff')) show('diff'); at = p ?? at; ui(); table(); }, table, ready: true, stop() { playing = false; ui(); } };

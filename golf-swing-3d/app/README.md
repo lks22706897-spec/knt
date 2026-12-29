@@ -5,7 +5,8 @@
 | 파일 | 하는 일 |
 |---|---|
 | `app.js`, `viewer.js`, `people.js`, `clubmesh.js` | 보기 화면, 사람·클럽 그리기 |
-| `metrics.js` | 각도·높이·템포 계산 |
+| `metrics.js` | 각도·높이·구간 시간 계산 |
+| `tempo.js` | 두 스윙의 템포 비교: 시간 막대, 클럽 빠르기 그래프, 비슷함 기준 |
 | `add.js`, `store.js` | 영상 추가 순서, 브라우저 저장 |
 | `analyse.js`, `fuse.js`, `club.js`, `track.js`, `tip.js` | 영상에서 몸·클럽·공·화면 흔들림을 자동으로 찾기 |
 | `solver.js`, `worker.js`, `model.js` | 3D 골격 맞추기 |
